@@ -422,12 +422,12 @@ st.write(
     f"Showing {total_students} student records"
 )
 
-
 st.dataframe(
-    filtered_df.reset_index(),
+    filtered_df,
     use_container_width=True,
-    hide_index=True
+    hide_index=False
 )
+
 
 st.markdown("---")
 
