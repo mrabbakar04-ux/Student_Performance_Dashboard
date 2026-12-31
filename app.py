@@ -1,13 +1,11 @@
 
 import streamlit as st
 import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
 from pathlib import Path
 
-# ==========================================
-# PAGE CONFIGURATION
-# ==========================================
+from filters import show_filters
+from charts import show_charts
+
 
 st.set_page_config(
     page_title="Student Performance Dashboard",
@@ -15,18 +13,13 @@ st.set_page_config(
     layout="wide"
 )
 
-# ==========================================
-# NAVY BLUE & WHITE THEME
-# ==========================================
 
 NAVY = "#0B1F3A"
 CARD_NAVY = "#17365D"
-WHITE = "#FFFFFF"
-LIGHT_BLUE = "#DCEBFA"
-BLUE = "#2563A6"
 
 st.markdown("""
 <style>
+
 .stApp {
     background-color: #0B1F3A;
     color: #FFFFFF;
@@ -127,48 +120,9 @@ hr {
     padding: 10px;
     border-radius: 10px;
 }
+
 </style>
 """, unsafe_allow_html=True)
-
-
-# ==========================================
-# CHART STYLE
-# ==========================================
-
-sns.set_theme(
-    style="whitegrid",
-    palette=["#17365D", "#2563A6", "#6096BA", "#8FB8DE"]
-)
-
-
-def style_chart(fig, ax):
-
-    fig.patch.set_facecolor("#FFFFFF")
-    ax.set_facecolor("#F8FAFC")
-
-    ax.title.set_color(NAVY)
-    ax.title.set_fontweight("bold")
-
-    ax.xaxis.label.set_color(CARD_NAVY)
-    ax.yaxis.label.set_color(CARD_NAVY)
-
-    ax.tick_params(colors=CARD_NAVY)
-
-    ax.grid(
-        True,
-        color="#DCE5EF",
-        alpha=0.8
-    )
-
-    for spine in ax.spines.values():
-        spine.set_color("#DCE5EF")
-
-    fig.tight_layout()
-
-
-# ==========================================
-# LOAD DATA
-# ==========================================
 
 @st.cache_data
 def load_data():
@@ -195,10 +149,6 @@ def load_data():
 df = load_data()
 
 
-# ==========================================
-# DATA PREPARATION
-# ==========================================
-
 df["Exam_Score"] = pd.to_numeric(
     df["Exam_Score"],
     errors="coerce"
@@ -216,63 +166,6 @@ df["Attendance"] = pd.to_numeric(
 
 df = df.dropna(subset=["Exam_Score"])
 
-min_score = int(df["Exam_Score"].min())
-max_score = int(df["Exam_Score"].max())
-
-gender_options = ["All"] + sorted(
-    df["Gender"].dropna().unique().tolist()
-)
-
-motivation_options = sorted(
-    df["Motivation_Level"].dropna().unique().tolist()
-)
-
-
-# ==========================================
-# RESET FILTERS
-# ==========================================
-
-def reset_filters():
-
-    st.session_state.gender_filter = "All"
-
-    st.session_state.motivation_filter = motivation_options.copy()
-
-    st.session_state.score_range = (
-        min_score,
-        max_score
-    )
-
-    st.session_state.search_text = ""
-
-
-# ==========================================
-# SESSION STATE
-# ==========================================
-
-if "gender_filter" not in st.session_state:
-    st.session_state.gender_filter = "All"
-
-if "motivation_filter" not in st.session_state:
-    st.session_state.motivation_filter = motivation_options.copy()
-
-if (
-    "score_range" not in st.session_state
-    or not isinstance(st.session_state.score_range, (tuple, list))
-    or len(st.session_state.score_range) != 2
-):
-    st.session_state.score_range = (
-        min_score,
-        max_score
-    )
-
-if "search_text" not in st.session_state:
-    st.session_state.search_text = ""
-
-
-# ==========================================
-# DASHBOARD HEADER
-# ==========================================
 
 st.title("📊 Student Performance Dashboard")
 
@@ -281,85 +174,8 @@ st.subheader("Student Academic Performance Analysis")
 st.markdown("---")
 
 
-# ==========================================
-# SIDEBAR FILTERS
-# ==========================================
+filtered_df = show_filters(df)
 
-st.sidebar.title("Dashboard Filters")
-
-st.sidebar.markdown("Filter Student Records")
-
-gender = st.sidebar.selectbox(
-    "Select Gender",
-    gender_options,
-    key="gender_filter"
-)
-
-motivation = st.sidebar.multiselect(
-    "Motivation Level",
-    motivation_options,
-    key="motivation_filter"
-)
-
-score_min, score_max = st.sidebar.slider(
-    "Exam Score Range",
-    min_value=min_score,
-    max_value=max_score,
-    key="score_range"
-)
-
-search = st.sidebar.text_input(
-    "Search Student Records",
-    key="search_text"
-)
-
-st.sidebar.markdown("---")
-
-st.sidebar.button(
-    "🔄 Reset Filters",
-    on_click=reset_filters,
-    use_container_width=True
-)
-
-
-# ==========================================
-# APPLY FILTERS
-# ==========================================
-
-filtered_df = df.copy()
-
-if gender != "All":
-
-    filtered_df = filtered_df[
-        filtered_df["Gender"] == gender
-    ]
-
-filtered_df = filtered_df[
-    filtered_df["Motivation_Level"].isin(motivation)
-]
-
-filtered_df = filtered_df[
-    (filtered_df["Exam_Score"] >= score_min)
-    &
-    (filtered_df["Exam_Score"] <= score_max)
-]
-
-if search:
-
-    search_mask = filtered_df.astype(str).apply(
-        lambda column: column.str.contains(
-            search,
-            case=False,
-            na=False
-        )
-    ).any(axis=1)
-
-    filtered_df = filtered_df[search_mask]
-
-
-# ==========================================
-# PERFORMANCE OVERVIEW
-# ==========================================
 
 st.header("📈 Performance Overview")
 
@@ -379,10 +195,6 @@ else:
     highest_score = 0
     average_attendance = 0
 
-
-# ==========================================
-# FOUR KPI CARDS
-# ==========================================
 
 col1, col2, col3, col4 = st.columns(4)
 
@@ -411,11 +223,6 @@ for col, (label, value, theme) in zip(
 
 st.markdown("---")
 
-
-# ==========================================
-# STUDENT RECORDS
-# ==========================================
-
 st.header("📋 Student Records")
 
 st.write(
@@ -431,325 +238,8 @@ st.dataframe(
 
 st.markdown("---")
 
+show_charts(filtered_df)
 
-# ==========================================
-# TEN REQUIRED CHARTS
-# ==========================================
-
-st.header("📊 Student Performance Analysis")
-
-st.write(
-    "Analysis using 10 different types of data visualizations."
-)
-
-
-if total_students == 0:
-
-    st.warning(
-        "No student records found. Please change your filters."
-    )
-
-else:
-
-    # ======================================
-    # CHART 1: PIE CHART
-    # ======================================
-
-    st.subheader("1. Pie Chart - Gender Distribution")
-
-    gender_counts = filtered_df["Gender"].value_counts()
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    ax.pie(
-        gender_counts,
-        labels=gender_counts.index,
-        autopct="%1.1f%%",
-        startangle=90,
-        colors=["#17365D", "#6096BA", "#8FB8DE"],
-        wedgeprops={"edgecolor": "white"}
-    )
-
-    ax.set_title(
-        "Proportional Distribution of Students by Gender",
-        color=NAVY,
-        fontweight="bold"
-    )
-
-    fig.tight_layout()
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 2: HISTOGRAM
-    # ======================================
-
-    st.subheader("2. Histogram - Exam Score Distribution")
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    sns.histplot(
-        data=filtered_df,
-        x="Exam_Score",
-        bins=20,
-        kde=True,
-        color="#17365D",
-        ax=ax
-    )
-
-    ax.set_title("Frequency Distribution of Exam Scores")
-    ax.set_xlabel("Exam Score")
-    ax.set_ylabel("Frequency of Students")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 3: LINE CHART
-    # ======================================
-
-    st.subheader("3. Line Chart - Study Hours Trend")
-
-    line_data = (
-        filtered_df.dropna(subset=["Hours_Studied"])
-        .groupby("Hours_Studied")["Exam_Score"]
-        .mean()
-        .reset_index()
-        .sort_values("Hours_Studied")
-    )
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    ax.plot(
-        line_data["Hours_Studied"],
-        line_data["Exam_Score"],
-        marker="o",
-        linewidth=2.5,
-        color="#17365D"
-    )
-
-    ax.set_title("Average Exam Score by Study Hours")
-    ax.set_xlabel("Study Hours")
-    ax.set_ylabel("Average Exam Score")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 4: BAR CHART
-    # ======================================
-
-    st.subheader("4. Bar Chart - Average Score by Gender")
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    sns.barplot(
-        data=filtered_df,
-        x="Gender",
-        y="Exam_Score",
-        color="#2563A6",
-        errorbar=None,
-        ax=ax
-    )
-
-    ax.set_title("Comparison of Average Exam Scores by Gender")
-    ax.set_xlabel("Gender")
-    ax.set_ylabel("Average Exam Score")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 5: SCATTER PLOT
-    # ======================================
-
-    st.subheader("5. Scatter Plot - Study Hours vs Exam Score")
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    sns.scatterplot(
-        data=filtered_df,
-        x="Hours_Studied",
-        y="Exam_Score",
-        color="#2563A6",
-        alpha=0.65,
-        ax=ax
-    )
-
-    ax.set_title("Relationship Between Study Hours and Exam Score")
-    ax.set_xlabel("Study Hours")
-    ax.set_ylabel("Exam Score")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 6: BOX PLOT
-    # ======================================
-
-    st.subheader("6. Box Plot - Exam Score Spread")
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    sns.boxplot(
-        data=filtered_df,
-        x="Exam_Score",
-        color="#6096BA",
-        ax=ax
-    )
-
-    ax.set_title("Spread, Median and Outliers of Exam Scores")
-    ax.set_xlabel("Exam Score")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 7: HEATMAP
-    # ======================================
-
-    st.subheader("7. Heatmap - Correlation Matrix")
-
-    numeric_data = filtered_df.select_dtypes(
-        include="number"
-    )
-
-    correlation = numeric_data.corr()
-
-    fig, ax = plt.subplots(figsize=(13, 8))
-
-    sns.heatmap(
-        correlation,
-        annot=True,
-        cmap="Blues",
-        fmt=".2f",
-        linewidths=0.5,
-        ax=ax
-    )
-
-    ax.set_title("Correlation Matrix of Numerical Features")
-
-    fig.tight_layout()
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 8: AREA CHART
-    # ======================================
-
-    st.subheader("8. Area Chart - Cumulative Score Trend")
-
-    area_data = (
-        filtered_df.dropna(subset=["Hours_Studied"])
-        .groupby("Hours_Studied")["Exam_Score"]
-        .mean()
-        .reset_index()
-        .sort_values("Hours_Studied")
-    )
-
-    area_data["Cumulative_Average"] = (
-        area_data["Exam_Score"].expanding().mean()
-    )
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    ax.plot(
-        area_data["Hours_Studied"],
-        area_data["Cumulative_Average"],
-        color="#17365D",
-        linewidth=2
-    )
-
-    ax.fill_between(
-        area_data["Hours_Studied"],
-        area_data["Cumulative_Average"],
-        color="#6096BA",
-        alpha=0.4
-    )
-
-    ax.set_title("Cumulative Average Score by Study Hours")
-    ax.set_xlabel("Study Hours")
-    ax.set_ylabel("Cumulative Average Exam Score")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 9: COUNT PLOT
-    # ======================================
-
-    st.subheader("9. Count Plot - Motivation Level")
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    sns.countplot(
-        data=filtered_df,
-        x="Motivation_Level",
-        color="#2563A6",
-        ax=ax
-    )
-
-    ax.set_title("Frequency of Students by Motivation Level")
-    ax.set_xlabel("Motivation Level")
-    ax.set_ylabel("Number of Students")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-    # ======================================
-    # CHART 10: VIOLIN PLOT
-    # ======================================
-
-    st.subheader("10. Violin Plot - Exam Score Distribution")
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-
-    sns.violinplot(
-        data=filtered_df,
-        x="Gender",
-        y="Exam_Score",
-        color="#6096BA",
-        inner="quartile",
-        ax=ax
-    )
-
-    ax.set_title("Distribution and Density of Exam Scores by Gender")
-    ax.set_xlabel("Gender")
-    ax.set_ylabel("Exam Score")
-
-    style_chart(fig, ax)
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-
-# ==========================================
-# FOOTER
-# ==========================================
 
 st.markdown("---")
 
